@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>ScamGuardAi &mdash; AI Payment Risk Intelligence</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --card-bg: #111827;
+      --border: #1f2937;
+      --accent: #3b82f6;
+      --accent-glow: rgba(59, 130, 246, 0.2);
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --text: #f3f4f6;
+      --text-muted: #9ca3af;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 24px; }
+    .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 18px; margin-bottom: 24px; }
+    .logo { font-size: 20px; font-weight: 800; letter-spacing: 0.5px; display: flex; align-items: center; gap: 8px; }
+    .logo-badge { background: #1e3a8a; color: #93c5fd; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; }
+    .grid { display: grid; grid-template-columns: 1fr 1.1fr; gap: 24px; }
+    .card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    .card-title { font-size: 14px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-muted); margin-bottom: 14px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+    .sim-btn-group { display: flex; gap: 10px; margin-bottom: 18px; }
+    button { padding: 9px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid transparent; transition: all 0.2s; }
+    .btn-clean { background: #064e3b; color: #6ee7b7; border-color: #047857; }
+    .btn-clean:hover { background: #047857; }
+    .btn-mule { background: #78350f; color: #fde68a; border-color: #b45309; }
+    .btn-mule:hover { background: #b45309; }
+    .btn-block { background: #7f1d1d; color: #fca5a5; border-color: #b91c1c; }
+    .btn-block:hover { background: #b91c1c; }
+    
+    .score-banner { display: flex; align-items: center; justify-content: space-between; padding: 16px; border-radius: 10px; margin-bottom: 18px; background: #1f2937; border: 1px solid var(--border); }
+    .decision-badge { font-size: 16px; font-weight: 800; padding: 6px 14px; border-radius: 8px; text-transform: uppercase; letter-spacing: 1px; }
+    .decision-APPROVE { background: rgba(16, 185, 129, 0.2); color: var(--success); border: 1px solid var(--success); }
+    .decision-REVIEW { background: rgba(245, 158, 11, 0.2); color: var(--warning); border: 1px solid var(--warning); }
+    .decision-BLOCK { background: rgba(239, 68, 68, 0.2); color: var(--danger); border: 1px solid var(--danger); }
+    
+    .metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+    .metric-box { background: #0f172a; border: 1px solid #1e293b; padding: 12px; border-radius: 8px; }
+    .metric-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px; }
+    .metric-value { font-size: 16px; font-weight: 700; color: #fff; }
+
+    .llm-box { background: #0f172a; border-left: 3px solid var(--accent); padding: 14px; border-radius: 8px; margin-top: 14px; }
+    .llm-title { font-size: 12px; font-weight: 700; color: #60a5fa; text-transform: uppercase; margin-bottom: 6px; }
+    .llm-text { font-size: 13px; line-height: 1.45; color: #e2e8f0; }
+
+    #graphCanvas { width: 100%; height: 420px; background: #0a0f1d; border-radius: 8px; border: 1px solid #1e293b; }
+    .audit-list { max-height: 180px; overflow-y: auto; font-size: 12px; font-family: monospace; color: #94a3b8; }
+    .audit-item { padding: 6px 0; border-bottom: 1px solid #1e293b; display: flex; justify-content: space-between; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="logo">
+      🛡️ ScamGuardAi
+      <span class="logo-badge">v1.0 &bull; Production Engine</span>
+    </div>
+    <div style="font-size: 13px; color: var(--text-muted);">
+      Inverted Hash Graph BFS &bull; Sub-ms Vectorized ML &bull; Policy Guardrails &bull; LLM Structured Agent
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- LEFT PANEL: CONTROLS & INSPECTION -->
+    <div>
+      <div class="card" style="margin-bottom: 20px;">
+        <div class="card-title">Live Transaction Ingestion Simulator</div>
+        <div class="sim-btn-group">
+          <button class="btn-clean" onclick="simulateTx('clean')">🟢 Clean Transfer ($120)</button>
+          <button class="btn-mule" onclick="simulateTx('mule')">🟡 Mule Ring Cycle ($1,100)</button>
+          <button class="btn-block" onclick="simulateTx('sanction')">🔴 Guardrail Block ($15,000)</button>
+        </div>
+
+        <div id="scoreBanner" class="score-banner">
+          <div>
+            <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">Overall Risk Score</div>
+            <div id="riskScoreVal" style="font-size: 32px; font-weight: 800; color: #fff;">--/100</div>
+          </div>
+          <div id="decisionBadge" class="decision-badge decision-APPROVE">Awaiting Scan</div>
+        </div>
+
+        <div class="metric-grid">
+          <div class="metric-box">
+            <div class="metric-label">Pillar 1: Multi-Hop Graph</div>
+            <div id="graphMetric" class="metric-value">0 Nodes / Clean</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Pillar 2: ML Inference Latency</div>
+            <div id="mlMetric" class="metric-value">&lt; 0.1 ms</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Pillar 3: Policy Guardrails</div>
+            <div id="guardrailMetric" class="metric-value">Passed (0 Violations)</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">End-to-End Pipeline Latency</div>
+            <div id="latencyMetric" class="metric-value">-- ms</div>
+          </div>
+        </div>
+
+        <div class="llm-box">
+          <div class="llm-title">Pillar 4: Structured LLM Incident Analysis</div>
+          <div id="llmSummary" class="llm-text">
+            Ingest a transaction using the simulator buttons above to view real-time automated fraud agent synthesis.
+          </div>
+          <div id="llmAction" style="margin-top: 8px; font-size: 12px; color: #93c5fd;"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Live Ingestion Audit Trail</div>
+        <div id="auditList" class="audit-list">
+          <div class="audit-item"><span>System initialized</span><span>O(N) Hash Engine Ready</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL: INTERACTIVE GRAPH -->
+    <div>
+      <div class="card">
+        <div class="card-title">
+          <span>Real-Time Entity Relationship Graph</span>
+          <span style="font-size: 11px; color: #60a5fa;">Cyan: Users &bull; Gold: Shared Devices &bull; Red: Rings</span>
+        </div>
+        <canvas id="graphCanvas"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function simulateTx(type) {
+      let payload = {};
+      const now = Date.now() / 1000;
+
+      if (type === 'clean') {
+        payload = {
+          id: "tx_" + Math.floor(Math.random() * 9000 + 1000),
+          sender_id: "usr_carol",
+          receiver_id: "usr_david",
+          amount: 120.0,
+          timestamp: now,
+          device_fingerprint: "dev_clean_" + Math.floor(Math.random() * 100),
+          ip_address: "192.168.1.50"
+        };
+      } else if (type === 'mule') {
+        payload = {
+          id: "tx_" + Math.floor(Math.random() * 9000 + 1000),
+          sender_id: "usr_alice",
+          receiver_id: "usr_mule_1",
+          amount: 1100.0,
+          timestamp: now,
+          device_fingerprint: "dev_shared_99",
+          ip_address: "10.0.0.1"
+        };
+      } else if (type === 'sanction') {
+        payload = {
+          id: "tx_" + Math.floor(Math.random() * 9000 + 1000),
+          sender_id: "usr_bad_actor",
+          receiver_id: "usr_unknown",
+          amount: 15000.0,
+          timestamp: now,
+          device_fingerprint: "dev_malicious_99",
+          ip_address: "198.51.100.44"
+        };
+      }
+
+      try {
+        const res = await fetch("/api/scan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        updateUI(data);
+        drawGraph();
+      } catch (err) {
+        console.error("Scan error:", err);
+      }
+    }
+
+    function updateUI(data) {
+      document.getElementById("riskScoreVal").innerText = data.overall_risk_score + "/100";
+      
+      const badge = document.getElementById("decisionBadge");
+      badge.innerText = data.action;
+      badge.className = "decision-badge decision-" + data.action;
+
+      document.getElementById("graphMetric").innerText = 
+        data.graph_metrics.ring_detected ? `Mule Ring Alert (${data.graph_metrics.cluster_size} entities)` : `Clean (${data.graph_metrics.cluster_size} entities)`;
+      
+      document.getElementById("mlMetric").innerText = 
+        `${data.ml_metrics.inference_time_ms.toFixed(2)} ms (Score: ${(data.ml_metrics.risk_score*100).toFixed(0)}%)`;
+
+      document.getElementById("guardrailMetric").innerText = 
+        data.guardrail_metrics.is_blocked ? `BLOCKED (${data.guardrail_metrics.violations.length} violations)` : "Passed (0 Violations)";
+
+      document.getElementById("latencyMetric").innerText = `${data.latency_ms.toFixed(2)} ms`;
+
+      if (data.llm_analysis) {
+        document.getElementById("llmSummary").innerText = data.llm_analysis.summary;
+        document.getElementById("llmAction").innerText = "Recommended Action: " + data.llm_analysis.recommended_action;
+      }
+
+      const audit = document.getElementById("auditList");
+      const item = document.createElement("div");
+      item.className = "audit-item";
+      item.innerHTML = `<span>Tx ${data.transaction_id} &bull; ${data.action} (${data.overall_risk_score} pts)</span><span>${data.latency_ms}ms</span>`;
+      audit.prepend(item);
+    }
+
+    async function drawGraph() {
+      const res = await fetch("/api/graph");
+      const graph = await res.json();
+
+      const canvas = document.getElementById("graphCanvas");
+      const ctx = canvas.getContext("2d");
+      canvas.width = canvas.clientWidth * window.devicePixelRatio;
+      canvas.height = canvas.clientHeight * window.devicePixelRatio;
+      ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Simple layout positions
+      const positions = {};
+      const nodes = graph.nodes;
+      const count = nodes.length;
+
+      nodes.forEach((n, idx) => {
+        const angle = (idx / count) * 2 * Math.PI;
+        const radius = Math.min(w, h) * 0.35;
+        positions[n.id] = {
+          x: w / 2 + Math.cos(angle) * radius,
+          y: h / 2 + Math.sin(angle) * radius,
+          type: n.type,
+          label: n.label
+        };
+      });
+
+      // Draw Edges
+      graph.edges.forEach(e => {
+        const src = positions[e.source];
+        const tgt = positions[e.target];
+        if (src && tgt) {
+          ctx.beginPath();
+          ctx.moveTo(src.x, src.y);
+          ctx.lineTo(tgt.x, tgt.y);
+          ctx.strokeStyle = e.type === "uses_device" ? "#f59e0b" : "#3b82f6";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+      });
+
+      // Draw Nodes
+      Object.keys(positions).forEach(id => {
+        const node = positions[id];
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, node.type === "device" ? 14 : 10, 0, 2 * Math.PI);
+        ctx.fillStyle = node.type === "device" ? "#f59e0b" : "#38bdf8";
+        ctx.fill();
+
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "10px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(node.label, node.x, node.y - 14);
+      });
+    }
+
+    window.onload = () => {
+      drawGraph();
+      simulateTx('clean');
+    };
+  </script>
+</body>
+</html>
